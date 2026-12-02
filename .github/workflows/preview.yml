@@ -85,6 +85,17 @@ jobs:
             body: comment
           });
 
+    - name: Sweep previews for closed PRs
+      # Catches previews whose own cleanup never ran (e.g. Dependabot
+      # auto-merges). Best effort: never fail this job over it.
+      continue-on-error: true
+      run: .github/scripts/sweep-previews.sh
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+
   cleanup-preview:
     runs-on: ubuntu-latest
     environment: preview
@@ -93,6 +104,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v7.0.1
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v7.1.0
+      with:
+        node-version: '24'
 
     - name: Create dynamic wrangler config for cleanup
       run: |
@@ -142,3 +158,14 @@ jobs:
             repo: context.repo.repo,
             body: comment
           });
+
+    - name: Sweep previews for closed PRs
+      # Catches previews whose own cleanup never ran (e.g. Dependabot
+      # auto-merges). Best effort: never fail this job over it.
+      continue-on-error: true
+      run: .github/scripts/sweep-previews.sh
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}

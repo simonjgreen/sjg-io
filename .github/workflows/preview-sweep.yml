@@ -1,13 +1,10 @@
 name: Preview Sweep
 
-# Safety net for preview.yml's cleanup job. PRs merged by Dependabot auto-merge
-# are closed by GITHUB_TOKEN, which never triggers workflows, so their
-# `pull_request_target: closed` cleanup never runs. This removes any
-# sjg-io-preview-<n> worker whose PR GitHub confirms is closed.
+# Manual run of the orphaned-preview sweep. The same sweep also runs as part of
+# every preview deploy and cleanup in preview.yml, so there is no schedule here:
+# the preview environment requires approval, and a daily run would ask daily.
 
 on:
-  schedule:
-    - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -29,50 +26,19 @@ jobs:
     environment: preview
 
     steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+
     - name: Setup Node.js
       uses: actions/setup-node@v7.1.0
       with:
         node-version: '24'
 
     - name: Delete previews for closed PRs
+      run: .github/scripts/sweep-previews.sh
       env:
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
-        DRY_RUN: ${{ inputs.dry_run || 'false' }}
-      run: |
-        set -euo pipefail
-
-        scripts=$(curl -fsS \
-          -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-          "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" \
-          | jq -r '.result[].id | select(test("^sjg-io-preview-[0-9]+$"))')
-
-        if [ -z "$scripts" ]; then
-          echo "No preview workers found."
-          exit 0
-        fi
-
-        for name in $scripts; do
-          pr="${name##*-}"
-          # Only a successful lookup that says "closed" justifies deletion. A
-          # failed lookup (rate limit, outage, 404) says nothing about the PR,
-          # so leave the worker alone and retry on the next run.
-          if ! state=$(gh api "repos/$REPO/pulls/$pr" --jq .state); then
-            echo "::warning::skip $name: could not look up PR #$pr"
-            continue
-          fi
-
-          if [ "$state" != "closed" ]; then
-            echo "keep   $name (PR #$pr $state)"
-            continue
-          fi
-
-          if [ "$DRY_RUN" = "true" ]; then
-            echo "would delete $name (PR #$pr closed)"
-          else
-            echo "delete $name (PR #$pr closed)"
-            npx --yes wrangler@4 delete --name "$name" --force
-          fi
-        done
+        DRY_RUN: ${{ inputs.dry_run }}
