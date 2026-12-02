@@ -3,7 +3,7 @@ name: Preview Sweep
 # Safety net for preview.yml's cleanup job. PRs merged by Dependabot auto-merge
 # are closed by GITHUB_TOKEN, which never triggers workflows, so their
 # `pull_request_target: closed` cleanup never runs. This removes any
-# sjg-io-preview-<n> worker whose PR is no longer open.
+# sjg-io-preview-<n> worker whose PR GitHub confirms is closed.
 
 on:
   schedule:
@@ -56,17 +56,23 @@ jobs:
 
         for name in $scripts; do
           pr="${name##*-}"
-          state=$(gh api "repos/$REPO/pulls/$pr" --jq .state 2>/dev/null || echo "missing")
+          # Only a successful lookup that says "closed" justifies deletion. A
+          # failed lookup (rate limit, outage, 404) says nothing about the PR,
+          # so leave the worker alone and retry on the next run.
+          if ! state=$(gh api "repos/$REPO/pulls/$pr" --jq .state); then
+            echo "::warning::skip $name: could not look up PR #$pr"
+            continue
+          fi
 
-          if [ "$state" = "open" ]; then
-            echo "keep   $name (PR #$pr open)"
+          if [ "$state" != "closed" ]; then
+            echo "keep   $name (PR #$pr $state)"
             continue
           fi
 
           if [ "$DRY_RUN" = "true" ]; then
-            echo "would delete $name (PR #$pr $state)"
+            echo "would delete $name (PR #$pr closed)"
           else
-            echo "delete $name (PR #$pr $state)"
+            echo "delete $name (PR #$pr closed)"
             npx --yes wrangler@4 delete --name "$name" --force
           fi
         done
