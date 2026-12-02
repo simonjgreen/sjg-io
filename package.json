@@ -45,16 +45,16 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/mdast": "^4.0.4",
-    "@types/node": "^26.6.5",
-    "eslint": "^10.13.0",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.15.0",
     "eslint-plugin-astro": "^3.2.1",
-    "fast-xml-parser": "^5.12.0",
-    "prettier": "^3.9.10",
-    "prettier-plugin-astro": "^1.1.1",
+    "fast-xml-parser": "^5.12.1",
+    "prettier": "^3.10.1",
+    "prettier-plugin-astro": "^1.1.2",
     "rehype": "^13.0.2",
     "tsx": "^4.23.15",
-    "typescript-eslint": "^8.71.2",
-    "unist-util-visit": "^5.1.0",
+    "typescript-eslint": "^8.73.0",
+    "unist-util-visit": "^5.2.0",
     "unist-util-visit-parents": "^6.0.2",
     "zod": "^4.6.7"
   }
